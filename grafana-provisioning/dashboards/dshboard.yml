@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: "Speedtest Dashboard"
+    folder: "Network Monitoring"
+    type: file
+    options:
+      path: /etc/grafana/provisioning/dashboards
