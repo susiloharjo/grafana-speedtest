@@ -160,6 +160,60 @@ scrape_configs:
     scrape_timeout: 120s  # Important!
 ```
 
+### Datasource Not Found Error (Templating Failed)
+
+**Symptom**: Error message: "Failed to upgrade legacy queries Datasource [UID] was not found" when importing dashboard.
+
+**Cause**: Dashboard JSON contains hardcoded datasource UID that doesn't exist in the new Grafana instance.
+
+**Solution**: The dashboard JSON in this repository has been fixed to use portable datasource references. Make sure you:
+
+1. **Use the fixed dashboard** from this repository (`speedtest-dashboard.json`)
+2. **Ensure Prometheus datasource is configured** in Grafana (should be auto-provisioned from `grafana-provisioning/datasources/datasource.yml`)
+3. **Set Prometheus as default datasource** if importing manually:
+   - Go to Configuration → Data Sources
+   - Select Prometheus
+   - Click "Set as default"
+
+If you exported the dashboard from another Grafana instance and get this error, you can fix it by:
+
+```bash
+# Remove hardcoded UID references (already done in this repo's dashboard)
+python3 << 'PYTHON'
+import json
+
+with open('speedtest-dashboard.json', 'r') as f:
+    data = json.load(f)
+
+dashboard = data['dashboard']
+
+def fix_datasource_refs(obj):
+    if isinstance(obj, dict):
+        if 'datasource' in obj and isinstance(obj['datasource'], dict):
+            if 'uid' in obj['datasource']:
+                obj['datasource'] = {"type": "prometheus"}
+        for key, value in obj.items():
+            fix_datasource_refs(value)
+    elif isinstance(obj, list):
+        for item in obj:
+            fix_datasource_refs(item)
+
+fix_datasource_refs(dashboard)
+
+# Fix templating datasource references
+if 'templating' in dashboard:
+    for var in dashboard['templating'].get('list', []):
+        if 'datasource' in var and isinstance(var['datasource'], dict):
+            if 'uid' in var['datasource']:
+                var['datasource'] = {"type": "prometheus"}
+
+with open('speedtest-dashboard.json', 'w') as f:
+    json.dump(data, f, indent=4)
+
+print("Fixed datasource references")
+PYTHON
+```
+
 ### Container Shows "unhealthy" Status
 
 **Symptom**: `docker ps` shows speedtest-exporter as unhealthy.
